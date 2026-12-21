@@ -1,0 +1,2 @@
+APP_NAME='Roadwise'
+FLUTTER_PROJECT_NAME='carlog'
