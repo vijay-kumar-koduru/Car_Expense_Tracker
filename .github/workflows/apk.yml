@@ -1,0 +1,39 @@
+name: Build app APKs
+on: [workflow_dispatch]
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.find.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        shell: bash
+        run: |
+          projects="$(find . -mindepth 2 -maxdepth 2 -name build.config.sh -printf '%h\n' | sed 's#^\./##' | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({project_dir: ., artifact_name: (split("/") | last)})')"
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: discover
+    if: ${{ needs.discover.outputs.projects != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.discover.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build ${{ matrix.project.project_dir }}
+        run: bash "${{ matrix.project.project_dir }}/scripts/build_apk.sh"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.project.artifact_name }}-apk
+          path: ${{ matrix.project.project_dir }}/build/app/outputs/flutter-apk/app-release.apk
